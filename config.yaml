@@ -1,0 +1,75 @@
+scrape:
+  timeout_sec: 45
+  retries: 3
+  concurrent_pages: 3
+  headless: true
+  action_delay_ms: 250
+  min_image_px: 580
+  normalize_to_600: true
+pricing:
+  base_multiplier: 0.55
+  floor_price: 20
+  lot_discount: 0.6
+  lot_round_to: 5
+category_nudges:
+  Electrical: 0.05
+  Lighting: 0.07
+  Tools: 0.05
+  Appliances: 0.0
+  Flooring: -0.03
+  Seasonal: -0.08
+  Default: 0.0
+csv_mapping:
+  name:
+  - Product Name
+  - Item Name
+  - Description
+  - ProductDescription
+  qty:
+  - Qty
+  - Quantity
+  price_paid:
+  - Price
+  - Unit Price
+  - UnitPrice
+  - Paid
+  - Sale Price
+  sku:
+  - SKU
+  - Store SKU
+  - StoreSKU
+  model:
+  - Model
+  - 'Model #'
+  - Model Number
+  internet:
+  - 'Internet #'
+  - Internet#
+  - InternetID
+  - Internet ID
+  url:
+  - URL
+  - Product URL
+  - Link
+decisions:
+  demand_scores:
+    Electrical: 0.85
+    Lighting: 0.9
+    Tools: 0.88
+    Plumbing: 0.7
+    Hardware: 0.75
+    Flooring: 0.6
+    Appliances: 0.65
+    Seasonal: 0.4
+    Other: 0.5
+    Default: 0.65
+  niche_categories:
+  - HVAC Parts
+  - Appliance Parts
+  - Specialty Fasteners
+  - Commercial Only
+  donate_reasons:
+    below_floor_single: Single unit prices below $20 floor; not worth listing individually.
+    below_floor_images_failed: Images failed + low projected price; time sink.
+    niche_low_value: Niche item with limited local demand; time sink.
+    unknown_missing_data: Missing core data (title/price/images) after retries.
