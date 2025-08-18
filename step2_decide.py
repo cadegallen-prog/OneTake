@@ -1,15 +1,15 @@
-import argparse, yaml, math, re
-import pandas as pd
+import argparse
+import math
 from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from fbmp_lister.util import to_float
+
 
 def load_cfg(root: Path):
     return yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
-
-def to_float(x):
-    try:
-        return float(re.sub(r"[^0-9.]+","", str(x)))
-    except Exception:
-        return None
 
 def main():
     ap = argparse.ArgumentParser()
@@ -21,8 +21,6 @@ def main():
     cfg = load_cfg(root)
     pricing = cfg["pricing"]
     nudges = cfg["category_nudges"]
-    decisions = cfg["decisions"]
-    demand = decisions["demand_scores"]
 
     df = pd.read_csv(args.master)
     df["RetailPrice"] = df["RetailPrice"].apply(to_float)
