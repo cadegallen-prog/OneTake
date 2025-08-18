@@ -55,16 +55,16 @@ class HDScraper:
         await self.close()
 
     async def start(self):
-        if self.browser:  # already started
-            return self.browser
+if self.browser:  # already started
+    return self.browser
 
-        self.pw = await async_playwright().start()
-        launch_args: Dict[str, Any] = {"headless": self.headless}
-        if self.proxy_url:
-            launch_args["proxy"] = {"server": self.proxy_url}
+self.pw = await async_playwright().start()
+launch_args: Dict[str, Any] = {"headless": self.headless}
+if self.proxy_url:
+    launch_args["proxy"] = {"server": self.proxy_url}
 
-        self.browser = await self.pw.chromium.launch(**launch_args)
-        return self.browser
+self.browser = await self.pw.chromium.launch(**launch_args)
+return self.browser
 
     async def close(self):
         try:
