@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
 from bs4 import BeautifulSoup
 import time
-import asyncio
+import random  # keep if used; remove later if unused
+ codex
 
 @dataclass
 class ProductData:
@@ -21,7 +22,7 @@ class ScraperAPIScraper:
     def __init__(self, api_key: str, country_code: str = "us"):
         self.api_key = api_key
         self.country_code = country_code
-        self.base_url = "http://api.scraperapi.com"
+        self.base_url = "https://api.scraperapi.com"
         
     def _make_request(self, url: str, retries: int = 3) -> Optional[str]:
         """Make a request to ScraperAPI"""
@@ -32,26 +33,36 @@ class ScraperAPIScraper:
             'country_code': self.country_code
         }
         
+        last_error = None
         for attempt in range(retries):
             try:
                 print(f"  ScraperAPI request attempt {attempt + 1}/{retries}")
                 response = requests.get(self.base_url, params=params, timeout=60)
-                
+
                 if response.status_code == 200:
                     return response.text
                 elif response.status_code == 404:
                     print(f"  Product not found (404)")
                     return None
                 else:
-                    print(f"  ScraperAPI error: {response.status_code}")
-                    if attempt < retries - 1:
-                        time.sleep(2 ** attempt)  # Exponential backoff
-                        
+                    error_msg = (
+                        f"ScraperAPI error {response.status_code}: "
+                        f"{response.text[:200]}"
+                    )
+                    last_error = RuntimeError(error_msg)
+                    print(f"  {error_msg}")
+
             except Exception as e:
+                last_error = e
                 print(f"  Request error: {e}")
-                if attempt < retries - 1:
-                    time.sleep(2 ** attempt)
-                    
+
+            if attempt < retries - 1:
+                # Exponential backoff with jitter
+                delay = (2 ** attempt) + random.uniform(0, 1)
+                time.sleep(delay)
+
+        if last_error:
+            raise last_error
         return None
     
     def _extract_product_data(self, html: str, url: str) -> Optional[ProductData]:
