@@ -1,4 +1,3 @@
-\
 import csv
 import math
 from pathlib import Path
@@ -42,10 +41,7 @@ def download_image(client: httpx.Client, url: str, out_path: Path, min_px: int, 
 def save_images(image_urls: List[str], base_dir: Path, slug_or_sku: str, proxy_url: Optional[str], min_px: int, normalize_to_600: bool) -> Optional[str]:
     folder = base_dir / slug_or_sku
     ensure_dir(folder)
-    proxies = None
-    if proxy_url:
-        proxies = httpx.Proxy(proxy_url)
-    with httpx.Client(proxy=proxies, headers={"User-Agent": "Mozilla/5.0 FBMP Lister"}) as client:
+    with httpx.Client(proxies=proxy_url, headers={"User-Agent": "Mozilla/5.0 FBMP Lister"}) as client:
         saved = 0
         for idx, url in enumerate(image_urls, start=1):
             try:
