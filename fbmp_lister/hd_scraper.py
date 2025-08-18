@@ -38,19 +38,10 @@ class HDScraper:
     async def start(self):
         pw = await async_playwright().start()
         self.pw = pw
-        launch_args = {"headless": self.headless}
-        
+        launch_args: Dict[str, Any] = {"headless": self.headless}
         if self.proxy_url:
-            self.browser = await pw.chromium.launch(
-                headless=self.headless,
-                proxy={"server": self.proxy_url}
-            )
-        else:
-            self.browser = await pw.chromium.launch(**launch_args)
-            launch_args: Dict[str, Any] = {"headless": self.headless}
-            if self.proxy_url:
-                launch_args["proxy"] = {"server": self.proxy_url}
-            self.browser = await pw.chromium.launch(**launch_args)
+            launch_args["proxy"] = {"server": self.proxy_url}
+        self.browser = await pw.chromium.launch(**launch_args)
     async def close(self):
         try:
             if self.browser:
@@ -203,12 +194,29 @@ class HDScraper:
         finally:
             await page.close()
 
-async def scrape_many(items: List[Dict[str, Any]], proxy_url: Optional[str], headless: bool, timeout_sec: int, action_delay_ms: int):
-    out = []
-    async with HDScraper(proxy_url=proxy_url, headless=headless, timeout_sec=timeout_sec, action_delay_ms=action_delay_ms) as s:
+async def scrape_many(
+    items: List[Dict[str, Any]],
+    proxy_url: Optional[str],
+    headless: bool,
+    timeout_sec: int,
+    action_delay_ms: int,
+    concurrency: int = 3,
+):
+    sem = asyncio.Semaphore(concurrency)
+    async with HDScraper(
+        proxy_url=proxy_url,
+        headless=headless,
+        timeout_sec=timeout_sec,
+        action_delay_ms=action_delay_ms,
+    ) as s:
         await s.start()
-        for itm in items:
-            query = itm.get("query") or itm.get("url") or ""
-            pd = await s.scrape_product(query)
-            out.append((itm, pd))
+
+        async def scrape_itm(itm: Dict[str, Any]):
+            async with sem:
+                query = itm.get("query") or itm.get("url") or ""
+                pd = await s.scrape_product(query)
+                return itm, pd
+
+        tasks = [asyncio.create_task(scrape_itm(itm)) for itm in items]
+        out = await asyncio.gather(*tasks)
     return out
