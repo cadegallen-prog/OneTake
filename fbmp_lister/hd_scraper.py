@@ -3,7 +3,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Dict, Any, Tuple
+from typing import List, Optional, Dict, Any
 
 from tenacity import retry, stop_after_attempt, wait_fixed
 from playwright.async_api import async_playwright, Page, Browser, TimeoutError as PWTimeout
@@ -19,7 +19,10 @@ class ProductData:
     retail_price: Optional[float]
     category: Optional[str]
     image_urls: List[str]
-    variant_note: Optional[str] = None
+    # Structured notes describing which variant options were selected for
+    # each variant group on the product page. Each entry maps the group name
+    # (or index if no name is available) to the option text that was chosen.
+    variant_note: Optional[List[Dict[str, str]]] = None
 
 class HDScraper:
     def __init__(self, proxy_url: Optional[str] = None, headless: bool = True, timeout_sec: int = 45, action_delay_ms: int = 250):
@@ -96,24 +99,63 @@ class HDScraper:
                     await page.goto(href, timeout=self.timeout_sec*1000, wait_until="domcontentloaded")
                     await self._sleep(self.action_delay_ms)
 
-    async def pick_default_variant(self, page: Page) -> Optional[str]:
+    async def pick_default_variant(self, page: Page) -> Optional[List[Dict[str, str]]]:
+        """Select the first available option in each variant group.
+
+        Returns a list of notes describing which option was chosen for each
+        group, or ``None`` if no variant selectors were present.
+        """
         try:
-            containers = page.locator("[data-automation='variant-selector'], [data-qa='variant-selector']")
-            if await containers.count() == 0:
+            containers = page.locator(
+                "[data-automation='variant-selector'], [data-qa='variant-selector']"
+            )
+            container_count = await containers.count()
+            if container_count == 0:
                 return None
-            note = None
-            groups = containers.locator("button, [role='option'], .variant__option")
-            count = await groups.count()
-            for i in range(count):
-                opt = groups.nth(i)
-                if await opt.is_visible():
+
+            notes: List[Dict[str, str]] = []
+
+            for i in range(container_count):
+                cont = containers.nth(i)
+                options = cont.locator("button, [role='option'], .variant__option")
+                opt_count = await options.count()
+                for j in range(opt_count):
+                    opt = options.nth(j)
+                    if not await opt.is_visible():
+                        continue
+                    # Skip disabled/unavailable options
+                    try:
+                        if not await opt.is_enabled():
+                            continue
+                    except Exception:
+                        # Some elements may not support is_enabled; fall back
+                        attr_disabled = await opt.get_attribute("disabled")
+                        aria_disabled = await opt.get_attribute("aria-disabled")
+                        if attr_disabled is not None or aria_disabled == "true":
+                            continue
+
                     try:
                         await opt.click(timeout=1500)
-                        note = "selected default variant"
                         await self._sleep(self.action_delay_ms)
+                        group_name = (
+                            await cont.get_attribute("data-automation")
+                            or await cont.get_attribute("data-qa")
+                            or f"group_{i}"
+                        )
+                        value = (
+                            await opt.text_content()
+                            or await opt.get_attribute("aria-label")
+                            or f"option_{j}"
+                        )
+                        if value:
+                            value = value.strip()
+                        notes.append({"group": group_name, "value": value})
+                        # Only select the first available option in each group
+                        break
                     except Exception:
                         continue
-            return note
+
+            return notes if notes else None
         except Exception:
             return None
 
