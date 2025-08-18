@@ -160,20 +160,71 @@ class HDScraper:
             return None
 
     async def gather_images(self, page: Page) -> List[str]:
-        urls = []
-        thumbs = page.locator("[data-automation='media-gallery'] button, [data-automation='media-gallery'] [role='button'], .product-media__thumbs button, .media-gallery__thumbnail button")
+        def _parse_srcset(srcset: str) -> Optional[str]:
+            candidates: List[Tuple[int, str]] = []
+            for item in srcset.split(","):
+                part = item.strip()
+                if not part:
+                    continue
+                bits = part.split()
+                url = bits[0]
+                size = 0
+                if len(bits) > 1:
+                    m = re.match(r"(\d+)(w|x)?", bits[1])
+                    if m:
+                        size = int(m.group(1))
+                candidates.append((size, url))
+            if candidates:
+                candidates.sort(key=lambda x: x[0])
+                return candidates[-1][1]
+            return None
+
+        async def _best_src(img_locator) -> Optional[str]:
+            for attr in ["srcset", "data-srcset"]:
+                srcset = await img_locator.get_attribute(attr)
+                if srcset:
+                    best = _parse_srcset(srcset)
+                    if best:
+                        return best
+            for attr in [
+                "data-highres",
+                "data-full",
+                "data-full-src",
+                "data-large",
+                "data-large-src",
+                "data-original",
+                "data-src",
+                "data-image-url",
+                "src",
+            ]:
+                val = await img_locator.get_attribute(attr)
+                if val:
+                    return val
+            return None
+
+        urls: List[str] = []
+        thumbs = page.locator(
+            "[data-automation='media-gallery'] button, [data-automation='media-gallery'] [role='button'], .product-media__thumbs button, .media-gallery__thumbnail button"
+        )
         count = await thumbs.count()
         if count == 0:
             thumbs = page.locator("img[alt*='thumbnail'], img[width='100'], img[height='100']")
             count = await thumbs.count()
+
         main_img = page.locator("img[src*='600'], img[srcset*='600']").first
         if await main_img.count() > 0:
             try:
-                src = await main_img.get_attribute("src")
+                await page.wait_for_function(
+                    "img => img.complete && img.naturalWidth > 0",
+                    main_img,
+                    timeout=4000,
+                )
+                src = await _best_src(main_img)
                 if src and src not in urls:
                     urls.append(src)
             except Exception:
                 pass
+
         for i in range(count):
             try:
                 t = thumbs.nth(i)
@@ -182,12 +233,18 @@ class HDScraper:
                 await self._sleep(self.action_delay_ms)
                 img = page.locator("img[src*='600'], img[srcset*='600']").first
                 await img.wait_for(timeout=2000)
-                src = await img.get_attribute("src")
+                await page.wait_for_function(
+                    "img => img.complete && img.naturalWidth > 0",
+                    img,
+                    timeout=4000,
+                )
+                src = await _best_src(img)
                 if src and src not in urls:
                     urls.append(src)
             except Exception:
                 continue
-        return urls
+
+        return list(dict.fromkeys(urls))
 
     async def scrape_product(self, url_or_query: str) -> Optional["ProductData"]:
         # Ensure the browser has been started before trying to create a new page
