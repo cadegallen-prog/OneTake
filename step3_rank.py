@@ -1,4 +1,6 @@
-import argparse, yaml
+import argparse
+import yaml
+
 import pandas as pd
 from pathlib import Path
 

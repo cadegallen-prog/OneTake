@@ -15,6 +15,7 @@ from fbmp_lister.util import (
     pick_category,
     to_float,
 )
+
 from fbmp_lister.hd_scraper import scrape_many
 from fbmp_lister.builder import compute_price, compute_lot_price, save_images, write_unmatched
 
