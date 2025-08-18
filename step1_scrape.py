@@ -66,11 +66,20 @@ def main():
             "qty": r.QuantityTotal
         })
 
-    proxy_url = pick_proxy_from_env()
-    if not proxy_url:
-        print("❌ No SCRAPERAPI_KEY found in .env file")
-        return
+proxy_url = pick_proxy_from_env()
+if not proxy_url:
+    print("❌ No SCRAPERAPI_KEY found in .env file")
+    return
 
+if use_scraperapi:  # <--- you can control which scraper to use with a flag
+    # Run scrape using ScraperAPI
+    results = scrape_many_scraperapi(
+        items,
+        api_key,
+        country,
+        scr.get("concurrent_pages", 5)
+    )
+else:
     # Run scrape using Playwright scraper
     results = asyncio.run(
         scrape_many(
@@ -82,6 +91,7 @@ def main():
             concurrency=concurrency,
         )
     )
+ codex
 
     # Save images & update master
     outdir = Path(args.outdir)
