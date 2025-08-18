@@ -33,22 +33,49 @@ class HDScraper:
     async def __aexit__(self, exc_type, exc, tb):
         await self.close()
 
-async def start(self):
-    pw = await async_playwright().start()
-    self.pw = pw
-    launch_args: Dict[str, Any] = {"headless": self.headless}
-    if self.proxy_url:
-        launch_args["proxy"] = {"server": self.proxy_url}
-    self.browser = await pw.chromium.launch(**launch_args)
+# --- clean, conflict-free ---
+from typing import Optional, Dict, Any
+from playwright.async_api import async_playwright, Browser
 
-async def close(self):
-    try:
-        if self.browser:
-            await self.browser.close()
-        if hasattr(self, "pw"):
-            await self.pw.stop()
-    except Exception:
-        pass
+class HDScraper:
+    def __init__(self, *, proxy_url: Optional[str] = None, headless: bool = True,
+                 timeout_sec: int = 45, action_delay_ms: int = 250):
+        self.proxy_url = proxy_url
+        self.headless = headless
+        self.timeout_sec = timeout_sec
+        self.action_delay_ms = action_delay_ms
+        self.browser: Optional[Browser] = None
+        self.pw = None  # playwright instance
+
+    async def __aenter__(self):
+        await self.start()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        await self.close()
+
+    async def start(self):
+        if self.browser:  # already started
+            return self.browser
+
+        self.pw = await async_playwright().start()
+        launch_args: Dict[str, Any] = {"headless": self.headless}
+        if self.proxy_url:
+            launch_args["proxy"] = {"server": self.proxy_url}
+
+        self.browser = await self.pw.chromium.launch(**launch_args)
+        return self.browser
+
+    async def close(self):
+        try:
+            if self.browser:
+                await self.browser.close()
+                self.browser = None
+        finally:
+            if self.pw:
+                await self.pw.stop()
+                self.pw = None
+# --- end clean block ---
 
     async def _sleep(self, ms: int):
         await asyncio.sleep(ms/1000)
