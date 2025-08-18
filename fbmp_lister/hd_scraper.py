@@ -1,15 +1,10 @@
 import asyncio
 import json
-import os
 import re
 from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
 
-from tenacity import retry, stop_after_attempt, wait_fixed
-from playwright.async_api import async_playwright, Page, Browser, TimeoutError as PWTimeout
-from pathlib import Path
-
-from .util import ensure_dir
+from playwright.async_api import async_playwright, Page, Browser
 
 @dataclass
 class ProductData:
@@ -38,21 +33,22 @@ class HDScraper:
     async def __aexit__(self, exc_type, exc, tb):
         await self.close()
 
-    async def start(self):
-        pw = await async_playwright().start()
-        self.pw = pw
-        launch_args: Dict[str, Any] = {"headless": self.headless}
-        if self.proxy_url:
-            launch_args["proxy"] = {"server": self.proxy_url}
-        self.browser = await pw.chromium.launch(**launch_args)
-    async def close(self):
-        try:
-            if self.browser:
-                await self.browser.close()
-            if hasattr(self, "pw"):
-                await self.pw.stop()
-        except Exception:
-            pass
+async def start(self):
+    pw = await async_playwright().start()
+    self.pw = pw
+    launch_args: Dict[str, Any] = {"headless": self.headless}
+    if self.proxy_url:
+        launch_args["proxy"] = {"server": self.proxy_url}
+    self.browser = await pw.chromium.launch(**launch_args)
+
+async def close(self):
+    try:
+        if self.browser:
+            await self.browser.close()
+        if hasattr(self, "pw"):
+            await self.pw.stop()
+    except Exception:
+        pass
 
     async def _sleep(self, ms: int):
         await asyncio.sleep(ms/1000)
