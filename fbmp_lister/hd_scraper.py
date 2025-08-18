@@ -1,16 +1,11 @@
 \
 import asyncio
 import json
-import os
 import re
 from dataclasses import dataclass
-from typing import List, Optional, Dict, Any, Tuple
+from typing import List, Optional, Dict, Any
 
-from tenacity import retry, stop_after_attempt, wait_fixed
-from playwright.async_api import async_playwright, Page, Browser, TimeoutError as PWTimeout
-from pathlib import Path
-
-from .util import ensure_dir
+from playwright.async_api import async_playwright, Page, Browser
 
 @dataclass
 class ProductData:

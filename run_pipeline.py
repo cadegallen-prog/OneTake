@@ -2,18 +2,14 @@
 import argparse
 import os
 import re
-import sys
-import math
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 import pandas as pd
 import yaml
 from dotenv import load_dotenv
-from tqdm import tqdm
-
 from fbmp_lister.util import detect_header, ensure_dir, make_slug, build_description, pick_category
-from fbmp_lister.hd_scraper import scrape_many, ProductData
+from fbmp_lister.hd_scraper import scrape_many
 from fbmp_lister.builder import compute_price, compute_lot_price, save_images, write_unmatched
 
 def pick_proxy_from_env():
