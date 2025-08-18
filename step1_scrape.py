@@ -64,7 +64,7 @@ def main():
         return
 
     # Run scrape using ScraperAPI
-    results = scrape_many_scraperapi(items, api_key, country)
+    results = scrape_many_scraperapi(items, api_key, country, scr.get("concurrent_pages", 5))
 
     # Save images & update master
     outdir = Path(args.outdir)

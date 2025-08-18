@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
 from bs4 import BeautifulSoup
 import time
+import asyncio
 
 @dataclass
 class ProductData:
@@ -220,25 +221,39 @@ class ScraperAPIScraper:
         # Direct product page or no search results found
         return self._extract_product_data(html, target_url)
 
-def scrape_many_scraperapi(items: List[Dict[str, Any]], api_key: str, country_code: str = "us"):
-    """Scrape multiple products using ScraperAPI"""
+def scrape_many_scraperapi(
+    items: List[Dict[str, Any]],
+    api_key: str,
+    country_code: str = "us",
+    concurrency: int = 5,
+):
+    """Scrape multiple products using ScraperAPI concurrently.
+
+    Args:
+        items: List of item dicts containing either ``query`` or ``url``.
+        api_key: ScraperAPI key.
+        country_code: Country code for ScraperAPI.
+        concurrency: Maximum number of concurrent requests.
+    """
+
     scraper = ScraperAPIScraper(api_key, country_code)
-    results = []
-    
-    for item in items:
+
+    async def scrape_item(item: Dict[str, Any], sem: asyncio.Semaphore):
         query = item.get("query") or item.get("url") or ""
         if not query:
-            results.append((item, None))
-            continue
-            
-        try:
-            product_data = scraper.scrape_product(query)
-            results.append((item, product_data))
-        except Exception as e:
-            print(f"  Error scraping {query}: {e}")
-            results.append((item, None))
-        
-        # Small delay between requests to be polite
-        time.sleep(0.5)
-    
-    return results
+            return (item, None)
+
+        async with sem:
+            try:
+                product_data = await asyncio.to_thread(scraper.scrape_product, query)
+                return (item, product_data)
+            except Exception as e:
+                print(f"  Error scraping {query}: {e}")
+                return (item, None)
+
+    async def run() -> List[Any]:
+        sem = asyncio.Semaphore(max(1, concurrency))
+        tasks = [scrape_item(it, sem) for it in items]
+        return await asyncio.gather(*tasks)
+
+    return asyncio.run(run())
