@@ -1,18 +1,21 @@
 import argparse
 import os
-import re
-import sys
-import math
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 import pandas as pd
 import yaml
 from dotenv import load_dotenv
-from tqdm import tqdm
 
-from fbmp_lister.util import detect_header, ensure_dir, make_slug, build_description, pick_category
-from fbmp_lister.hd_scraper import scrape_many, ProductData
+from fbmp_lister.util import (
+    detect_header,
+    ensure_dir,
+    make_slug,
+    build_description,
+    pick_category,
+    to_float,
+)
+from fbmp_lister.hd_scraper import scrape_many
 from fbmp_lister.builder import compute_price, compute_lot_price, save_images, write_unmatched
 
 def pick_proxy_from_env():
@@ -39,11 +42,6 @@ def df_filter_pennies(df: pd.DataFrame, cfg: Dict[str, Any]) -> pd.DataFrame:
     mapcfg = cfg["csv_mapping"]
     price_col = detect_header(df.columns, mapcfg["price_paid"]) or "Price"
     qty_col = detect_header(df.columns, mapcfg["qty"]) or "Quantity"
-    def to_float(x):
-        try:
-            return float(re.sub(r"[^0-9.]+", "", str(x)))
-        except Exception:
-            return None
     df["_paid"] = df[price_col].apply(to_float)
     df["_qty"] = pd.to_numeric(df[qty_col], errors="coerce").fillna(1).astype(int)
     pennies = df[df["_paid"] == 0.01].copy()

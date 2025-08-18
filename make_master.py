@@ -2,13 +2,7 @@ import pandas as pd
 import re
 from pathlib import Path
 
-
-def to_float(x):
-    """Convert messy price strings to float."""
-    try:
-        return float(re.sub(r"[^0-9.\-]+", "", str(x)))
-    except Exception:
-        return None
+from fbmp_lister.util import to_float
 
 
 def clean_str(x):
