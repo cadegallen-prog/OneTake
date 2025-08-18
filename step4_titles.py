@@ -31,6 +31,26 @@ def main():
     args = ap.parse_args()
 
     df = pd.read_csv(args.ranked)
+    cols = [
+        "Title",
+        "Price",
+        "Quantity",
+        "Condition (New)",
+        "Category",
+        "Location (30120)",
+        "Description",
+        "SKU",
+        "ImageFolder",
+        "URL",
+        "RetailPrice",
+    ]
+    if df.empty:
+        print("No ranked items.")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(columns=cols).to_csv(out, index=False)
+        return
+
     rows = []
     for _, r in df.iterrows():
         title = str(r.get("Title") or r.get("Name") or "").strip()
@@ -69,7 +89,7 @@ def main():
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(rows, columns=["Title","Price","Quantity","Condition (New)","Category","Location (30120)","Description","SKU","ImageFolder","URL","RetailPrice"]).to_csv(out, index=False)
+    pd.DataFrame(rows, columns=cols).to_csv(out, index=False)
     print(f"Wrote drafts: {args.out}")
 
 if __name__ == "__main__":
