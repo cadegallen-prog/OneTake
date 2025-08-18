@@ -1,4 +1,3 @@
-\
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -33,6 +32,22 @@ def round_to(n: float, base: int):
 
 def clamp_min(n: float, minimum: float) -> float:
     return n if n >= minimum else minimum
+
+def to_float(x: Any) -> Optional[float]:
+    """Convert messy numeric strings to float.
+
+    Strips any non-numeric characters (except ``.`` and ``-``) and returns
+    ``None`` if conversion fails or results in an empty string.
+    """
+    if x is None:
+        return None
+    s = re.sub(r"[^0-9.\-]+", "", str(x))
+    if s in {"", ".", "-", "-.", ".-"}:
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
 
 def ensure_dir(p: Path):
     p.mkdir(parents=True, exist_ok=True)
