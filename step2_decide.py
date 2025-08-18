@@ -1,15 +1,14 @@
-import argparse, yaml, math, re
-import pandas as pd
+txopaq-codex/add-to_float-utility-in-fbmp_lister/util.py
+import argparse, yaml, re
+import math
 from pathlib import Path
+import pandas as pd
+
+from fbmp_lister.builder import compute_price, compute_lot_price
+from fbmp_lister.util import round_to, to_float
 
 def load_cfg(root: Path):
     return yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
-
-def to_float(x):
-    try:
-        return float(re.sub(r"[^0-9.]+","", str(x)))
-    except Exception:
-        return None
 
 def main():
     ap = argparse.ArgumentParser()
@@ -21,8 +20,6 @@ def main():
     cfg = load_cfg(root)
     pricing = cfg["pricing"]
     nudges = cfg["category_nudges"]
-    decisions = cfg["decisions"]
-    demand = decisions["demand_scores"]
 
     df = pd.read_csv(args.master)
     df["RetailPrice"] = df["RetailPrice"].apply(to_float)
@@ -32,9 +29,6 @@ def main():
     floor = pricing["floor_price"]
     lot_disc = pricing["lot_discount"]
     lot_round_to = pricing["lot_round_to"]
-
-    def round_to(n, base):
-        return int(base * round(float(n)/base))
 
     donate_rows = []
     sell_rows = []
@@ -54,8 +48,7 @@ def main():
             donate_rows.append(df.loc[[i]])
             continue
 
-        nudge = nudges.get(cat, nudges.get("Default", 0.0))
-        unit = math.ceil(rp * (base_mult + nudge))
+        unit = compute_price(rp, cat, base_mult, 0, nudges)
 
         if unit < floor:
             if qty > 1:
@@ -71,8 +64,7 @@ def main():
                     df.at[i,"Notes"] = "Single-qty cannot meet $20 floor"
                     donate_rows.append(df.loc[[i]])
                     continue
-                lot_val = unit * lot_qty * lot_disc
-                price_suggested = max(round_to(lot_val, lot_round_to), lot_round_to)
+                price_suggested = compute_lot_price(unit, lot_qty, lot_disc, lot_round_to)
                 df.at[i,"Decision"] = "Bulk Lot"
                 df.at[i,"LotQty"] = lot_qty
                 df.at[i,"PriceSuggested"] = price_suggested

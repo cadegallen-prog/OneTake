@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import List, Optional, Dict, Any
 from bs4 import BeautifulSoup
 import time
+import random  # keep if used; remove later if unused
+ codex
 
 @dataclass
 class ProductData:
@@ -20,7 +22,7 @@ class ScraperAPIScraper:
     def __init__(self, api_key: str, country_code: str = "us"):
         self.api_key = api_key
         self.country_code = country_code
-        self.base_url = "http://api.scraperapi.com"
+        self.base_url = "https://api.scraperapi.com"
         
     def _make_request(self, url: str, retries: int = 3) -> Optional[str]:
         """Make a request to ScraperAPI"""
@@ -31,26 +33,36 @@ class ScraperAPIScraper:
             'country_code': self.country_code
         }
         
+        last_error = None
         for attempt in range(retries):
             try:
                 print(f"  ScraperAPI request attempt {attempt + 1}/{retries}")
                 response = requests.get(self.base_url, params=params, timeout=60)
-                
+
                 if response.status_code == 200:
                     return response.text
                 elif response.status_code == 404:
                     print(f"  Product not found (404)")
                     return None
                 else:
-                    print(f"  ScraperAPI error: {response.status_code}")
-                    if attempt < retries - 1:
-                        time.sleep(2 ** attempt)  # Exponential backoff
-                        
+                    error_msg = (
+                        f"ScraperAPI error {response.status_code}: "
+                        f"{response.text[:200]}"
+                    )
+                    last_error = RuntimeError(error_msg)
+                    print(f"  {error_msg}")
+
             except Exception as e:
+                last_error = e
                 print(f"  Request error: {e}")
-                if attempt < retries - 1:
-                    time.sleep(2 ** attempt)
-                    
+
+            if attempt < retries - 1:
+                # Exponential backoff with jitter
+                delay = (2 ** attempt) + random.uniform(0, 1)
+                time.sleep(delay)
+
+        if last_error:
+            raise last_error
         return None
     
     def _extract_product_data(self, html: str, url: str) -> Optional[ProductData]:
@@ -220,25 +232,39 @@ class ScraperAPIScraper:
         # Direct product page or no search results found
         return self._extract_product_data(html, target_url)
 
-def scrape_many_scraperapi(items: List[Dict[str, Any]], api_key: str, country_code: str = "us"):
-    """Scrape multiple products using ScraperAPI"""
+def scrape_many_scraperapi(
+    items: List[Dict[str, Any]],
+    api_key: str,
+    country_code: str = "us",
+    concurrency: int = 5,
+):
+    """Scrape multiple products using ScraperAPI concurrently.
+
+    Args:
+        items: List of item dicts containing either ``query`` or ``url``.
+        api_key: ScraperAPI key.
+        country_code: Country code for ScraperAPI.
+        concurrency: Maximum number of concurrent requests.
+    """
+
     scraper = ScraperAPIScraper(api_key, country_code)
-    results = []
-    
-    for item in items:
+
+    async def scrape_item(item: Dict[str, Any], sem: asyncio.Semaphore):
         query = item.get("query") or item.get("url") or ""
         if not query:
-            results.append((item, None))
-            continue
-            
-        try:
-            product_data = scraper.scrape_product(query)
-            results.append((item, product_data))
-        except Exception as e:
-            print(f"  Error scraping {query}: {e}")
-            results.append((item, None))
-        
-        # Small delay between requests to be polite
-        time.sleep(0.5)
-    
-    return results
+            return (item, None)
+
+        async with sem:
+            try:
+                product_data = await asyncio.to_thread(scraper.scrape_product, query)
+                return (item, product_data)
+            except Exception as e:
+                print(f"  Error scraping {query}: {e}")
+                return (item, None)
+
+    async def run() -> List[Any]:
+        sem = asyncio.Semaphore(max(1, concurrency))
+        tasks = [scrape_item(it, sem) for it in items]
+        return await asyncio.gather(*tasks)
+
+    return asyncio.run(run())
