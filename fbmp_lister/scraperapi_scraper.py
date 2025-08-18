@@ -6,7 +6,6 @@ from typing import List, Optional, Dict, Any
 from bs4 import BeautifulSoup
 import time
 import random  # keep if used; remove later if unused
- codex
 
 @dataclass
 class ProductData:

@@ -19,23 +19,6 @@ class ProductData:
     # (or index if no name is available) to the option text that was chosen.
     variant_note: Optional[List[Dict[str, str]]] = None
 
-class HDScraper:
-    def __init__(self, proxy_url: Optional[str] = None, headless: bool = True, timeout_sec: int = 45, action_delay_ms: int = 250):
-        self.proxy_url = proxy_url
-        self.headless = headless
-        self.timeout_sec = timeout_sec
-        self.action_delay_ms = action_delay_ms
-        self.browser: Optional[Browser] = None
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        await self.close()
-
-# --- clean, conflict-free ---
-from typing import Optional, Dict, Any
-from playwright.async_api import async_playwright, Browser
 
 class HDScraper:
     def __init__(self, *, proxy_url: Optional[str] = None, headless: bool = True,
@@ -55,16 +38,16 @@ class HDScraper:
         await self.close()
 
     async def start(self):
-if self.browser:  # already started
-    return self.browser
+        if self.browser:  # already started
+            return self.browser
 
-self.pw = await async_playwright().start()
-launch_args: Dict[str, Any] = {"headless": self.headless}
-if self.proxy_url:
-    launch_args["proxy"] = {"server": self.proxy_url}
+        self.pw = await async_playwright().start()
+        launch_args: Dict[str, Any] = {"headless": self.headless}
+        if self.proxy_url:
+            launch_args["proxy"] = {"server": self.proxy_url}
 
-self.browser = await self.pw.chromium.launch(**launch_args)
-return self.browser
+        self.browser = await self.pw.chromium.launch(**launch_args)
+        return self.browser
 
     async def close(self):
         try:
@@ -75,7 +58,7 @@ return self.browser
             if self.pw:
                 await self.pw.stop()
                 self.pw = None
-# --- end clean block ---
+
 
     async def _sleep(self, ms: int):
         await asyncio.sleep(ms/1000)
