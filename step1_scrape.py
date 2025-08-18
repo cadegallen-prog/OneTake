@@ -6,28 +6,19 @@ import yaml
 
 from fbmp_lister.util import ensure_dir, make_slug
 from fbmp_lister.hd_scraper import scrape_many
+from fbmp_lister.scraperapi_scraper import scrape_many_scraperapi
 from fbmp_lister.builder import save_images
 
 
 def load_cfg(root: Path):
     return yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
-
-
-def pick_proxy_from_env():
-    load_dotenv()
-    key = os.getenv("SCRAPERAPI_KEY")
-    country = os.getenv("SCRAPERAPI_COUNTRY", "us")
-    if not key:
-        return None
-    return f"http://scraperapi:{key}@proxy.scraperapi.com:8001?country_code={country}&render=true"
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--master", required=True, help="Path to consolidated_skus_master.csv")
     ap.add_argument("--outdir", default="output", help="Base output directory")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--concurrency", type=int, default=None, help="Concurrent browser pages")
+    ap.add_argument("--use-scraperapi", action="store_true", help="Use ScraperAPI HTML scraper instead of Playwright")
     render = ap.add_mutually_exclusive_group()
     render.add_argument("--headless", dest="headless", action="store_true")
     render.add_argument("--headful", dest="headless", action="store_false")
@@ -66,32 +57,36 @@ def main():
             "qty": r.QuantityTotal
         })
 
-proxy_url = pick_proxy_from_env()
-if not proxy_url:
-    print("❌ No SCRAPERAPI_KEY found in .env file")
-    return
+    if not items:
+        print("[step1] Nothing to scrape.")
+        return
 
-if use_scraperapi:  # <--- you can control which scraper to use with a flag
-    # Run scrape using ScraperAPI
-    results = scrape_many_scraperapi(
-        items,
-        api_key,
-        country,
-        scr.get("concurrent_pages", 5)
-    )
-else:
-    # Run scrape using Playwright scraper
-    results = asyncio.run(
-        scrape_many(
+    load_dotenv()
+    api_key = os.getenv("SCRAPERAPI_KEY")
+    country = os.getenv("SCRAPERAPI_COUNTRY", "us")
+    proxy_url = f"http://scraperapi:{api_key}@proxy.scraperapi.com:8001?country_code={country}&render=true" if api_key else None
+
+    if args.use_scraperapi:
+        if not api_key:
+            print("❌ No SCRAPERAPI_KEY found in environment")
+            return
+        results = scrape_many_scraperapi(
             items,
-            proxy_url,
-            headless=headless,
-            timeout_sec=scr.get("timeout_sec", 45),
-            action_delay_ms=scr.get("action_delay_ms", 250),
-            concurrency=concurrency,
+            api_key,
+            country,
+            scr.get("concurrent_pages", 5),
         )
-    )
- codex
+    else:
+        results = asyncio.run(
+            scrape_many(
+                items,
+                proxy_url,
+                headless=headless,
+                timeout_sec=scr.get("timeout_sec", 45),
+                action_delay_ms=scr.get("action_delay_ms", 250),
+                concurrency=concurrency,
+            )
+        )
 
     # Save images & update master
     outdir = Path(args.outdir)
